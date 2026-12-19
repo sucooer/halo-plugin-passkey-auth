@@ -1,0 +1,28 @@
+apiVersion: v1alpha1
+kind: Role
+metadata:
+  name: halo-plugin-passkey-auth-anonymous
+  labels:
+    halo.run/role-template: "true"
+    halo.run/hidden: "true"
+    rbac.authorization.halo.run/aggregate-to-anonymous: "true"
+rules:
+  - apiGroups: ["api.passkey.halo.run"]
+    resources: ["login-options", "login"]
+    verbs: ["create"]
+---
+apiVersion: v1alpha1
+kind: Role
+metadata:
+  name: halo-plugin-passkey-auth-authenticated
+  labels:
+    halo.run/role-template: "true"
+    halo.run/hidden: "true"
+    rbac.authorization.halo.run/aggregate-to-authenticated: "true"
+rules:
+  - apiGroups: ["api.passkey.halo.run"]
+    resources: ["registration-options"]
+    verbs: ["create"]
+  - apiGroups: ["api.passkey.halo.run"]
+    resources: ["passkeys"]
+    verbs: ["create", "list", "patch", "delete"]
