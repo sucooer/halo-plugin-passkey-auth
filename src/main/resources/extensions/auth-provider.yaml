@@ -1,0 +1,16 @@
+apiVersion: auth.halo.run/v1alpha1
+kind: AuthProvider
+metadata:
+  name: passkey
+  labels:
+    auth.halo.run/auth-binding: "false"
+    auth.halo.run/privileged: "false"
+spec:
+  displayName: "通行密钥"
+  description: "使用指纹、面容、Windows Hello 或设备 PIN 登录"
+  logo: /plugins/halo-plugin-passkey-auth/assets/static/passkey.svg
+  website: https://www.w3.org/TR/webauthn-3/
+  authenticationUrl: /apis/api.passkey.halo.run/v1alpha1/login-options
+  method: post
+  rememberMeSupport: true
+  authType: form

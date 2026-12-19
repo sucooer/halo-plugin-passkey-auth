@@ -1,0 +1,228 @@
+<div th:remove="tag" th:fragment="form">
+  <div class="passkey-login">
+    <p class="passkey-login-hint" th:text="${#locale.language == 'zh' ? '点击下方按钮，使用此设备上的通行密钥（指纹、面容、Windows Hello 或设备 PIN）登录。' : 'Click the button below and use a passkey on this device (fingerprint, face, Windows Hello or device PIN) to sign in.'}"></p>
+    <div id="passkey-login-error" class="alert alert-error" role="alert" style="display: none"></div>
+    <p id="passkey-login-status" class="passkey-login-status" aria-live="polite"></p>
+  </div>
+  <script th:inline="javascript">
+    (function () {
+      'use strict';
+
+      var base = /*[[@{/}]]*/ '/';
+      var i18n = {
+        button: /*[[${#locale.language == 'zh' ? '使用通行密钥登录' : 'Sign in with a passkey'}]]*/ 'Sign in with a passkey',
+        waiting: /*[[${#locale.language == 'zh' ? '请在浏览器提示中完成通行密钥验证…' : 'Complete the passkey prompt in your browser…'}]]*/ 'Complete the passkey prompt in your browser…',
+        unsupported: /*[[${#locale.language == 'zh' ? '当前浏览器或环境不支持通行密钥，请使用支持 WebAuthn 的浏览器并通过 HTTPS 访问。' : 'Passkeys are not supported in this browser. Please use a WebAuthn-capable browser over HTTPS.'}]]*/ 'Passkeys are not supported in this browser.',
+        cancelled: /*[[${#locale.language == 'zh' ? '已取消通行密钥验证，或验证已超时。' : 'The passkey prompt was cancelled or timed out.'}]]*/ 'The passkey prompt was cancelled or timed out.',
+        failed: /*[[${#locale.language == 'zh' ? '通行密钥登录失败，请重试。' : 'Passkey sign-in failed. Please try again.'}]]*/ 'Passkey sign-in failed. Please try again.',
+        network: /*[[${#locale.language == 'zh' ? '网络异常，无法连接到服务器。' : 'Network error. Unable to reach the server.'}]]*/ 'Network error. Unable to reach the server.',
+        security: /*[[${#locale.language == 'zh' ? '当前页面来源与站点配置的 RP ID 不匹配，或页面未使用 HTTPS，无法使用通行密钥。请联系管理员检查通行密钥设置或站点外部访问地址。' : 'The current origin does not match the configured RP ID, or the page is not served over HTTPS.'}]]*/ 'The current origin does not match the configured RP ID.'
+      };
+
+      var form = document.getElementById('login-form');
+      var button = form ? form.querySelector('button[type="submit"]') : null;
+      var errorBox = document.getElementById('passkey-login-error');
+      var statusEl = document.getElementById('passkey-login-status');
+      var busy = false;
+
+      function setError(message) {
+        if (!errorBox) return;
+        errorBox.textContent = message || '';
+        errorBox.style.display = message ? 'block' : 'none';
+      }
+
+      function setBusy(value) {
+        busy = value;
+        if (button) {
+          button.disabled = value;
+        }
+        if (statusEl) {
+          statusEl.textContent = value ? i18n.waiting : '';
+        }
+      }
+
+      function base64UrlToBuffer(value) {
+        var padding = '='.repeat((4 - (value.length % 4)) % 4);
+        var base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
+        var raw = atob(base64);
+        var bytes = new Uint8Array(raw.length);
+        for (var i = 0; i < raw.length; i += 1) {
+          bytes[i] = raw.charCodeAt(i);
+        }
+        return bytes.buffer;
+      }
+
+      function bufferToBase64Url(buffer) {
+        var bytes = new Uint8Array(buffer);
+        var binary = '';
+        for (var i = 0; i < bytes.length; i += 1) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function toRequestOptions(json) {
+        var publicKey = {
+          challenge: base64UrlToBuffer(json.challenge),
+          rpId: json.rpId,
+          userVerification: json.userVerification,
+          timeout: json.timeout,
+          hints: json.hints,
+          extensions: json.extensions
+        };
+        if (json.allowCredentials) {
+          publicKey.allowCredentials = json.allowCredentials.map(function (item) {
+            var descriptor = { type: item.type || 'public-key', id: base64UrlToBuffer(item.id) };
+            if (item.transports) {
+              descriptor.transports = item.transports;
+            }
+            return descriptor;
+          });
+        }
+        Object.keys(publicKey).forEach(function (key) {
+          if (publicKey[key] === undefined) {
+            delete publicKey[key];
+          }
+        });
+        return publicKey;
+      }
+
+      function serializeAssertion(credential) {
+        var response = credential.response;
+        var payload = {
+          id: credential.id,
+          rawId: bufferToBase64Url(credential.rawId),
+          type: credential.type,
+          clientExtensionResults: credential.getClientExtensionResults
+            ? credential.getClientExtensionResults()
+            : {},
+          response: {
+            clientDataJSON: bufferToBase64Url(response.clientDataJSON),
+            authenticatorData: bufferToBase64Url(response.authenticatorData),
+            signature: bufferToBase64Url(response.signature),
+            userHandle: response.userHandle ? bufferToBase64Url(response.userHandle) : null
+          }
+        };
+        if (credential.authenticatorAttachment) {
+          payload.authenticatorAttachment = credential.authenticatorAttachment;
+        }
+        return payload;
+      }
+
+      function readError(response) {
+        return response
+          .json()
+          .then(function (data) {
+            return (data && data.message) || i18n.failed;
+          })
+          .catch(function () {
+            return i18n.failed;
+          });
+      }
+
+      function login() {
+        if (busy) {
+          return;
+        }
+        setError('');
+        setBusy(true);
+
+        fetch(base + 'apis/api.passkey.halo.run/v1alpha1/login-options', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' }
+        })
+          .then(function (response) {
+            if (!response.ok) {
+              return readError(response).then(function (message) {
+                throw new Error(message);
+              });
+            }
+            return response.json();
+          })
+          .then(function (optionsJson) {
+            var publicKeyOptions = optionsJson.publicKey || optionsJson;
+            return navigator.credentials.get({ publicKey: toRequestOptions(publicKeyOptions) });
+          })
+          .then(function (credential) {
+            if (!credential) {
+              throw new Error(i18n.cancelled);
+            }
+            var rememberMe = document.getElementById('remember-me');
+            var query = rememberMe && rememberMe.checked ? '?remember-me=true' : '';
+            return fetch(base + 'apis/api.passkey.halo.run/v1alpha1/login' + query, {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+              body: JSON.stringify(serializeAssertion(credential))
+            });
+          })
+          .then(function (response) {
+            return response
+              .json()
+              .catch(function () {
+                return {};
+              })
+              .then(function (result) {
+                if (!response.ok || !result.success) {
+                  throw new Error(result.message || i18n.failed);
+                }
+                return result;
+              });
+          })
+          .then(function (result) {
+            var redirect = result.redirect || 'uc';
+            if (redirect.charAt(0) !== '/') {
+              redirect = base + redirect;
+            }
+            window.location.href = redirect;
+          })
+          .catch(function (error) {
+            if (error && (error.name === 'NotAllowedError' || error.name === 'AbortError')) {
+              setError(i18n.cancelled);
+            } else if (error && error.name === 'InvalidStateError') {
+              setError(i18n.failed);
+            } else if (error && error.name === 'SecurityError') {
+              setError(i18n.security);
+            } else if (error instanceof TypeError) {
+              setError(i18n.network);
+            } else {
+              setError((error && error.message) || i18n.failed);
+            }
+            setBusy(false);
+          });
+      }
+
+      function init() {
+        if (!form) {
+          return;
+        }
+        if (button) {
+          button.textContent = i18n.button;
+        }
+        if (!window.PublicKeyCredential || !navigator.credentials || !navigator.credentials.get) {
+          setError(i18n.unsupported);
+          if (button) {
+            button.disabled = true;
+          }
+          return;
+        }
+        form.addEventListener(
+          'submit',
+          function (event) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            login();
+          },
+          true
+        );
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</div>
