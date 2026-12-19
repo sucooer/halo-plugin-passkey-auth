@@ -1,0 +1,20 @@
+# Refer https://docs.halo.run/developer-guide/plugin/basics/manifest
+
+apiVersion: plugin.halo.run/v1alpha1
+kind: Plugin
+metadata:
+  name: halo-plugin-passkey-auth
+spec:
+  enabled: true
+  requires: ">=2.28.0"
+  author:
+    name: sucooer
+    website: https://suis.ren
+  logo: logo.svg
+  displayName: "通行密钥登录"
+  description: "为 Halo 提供 Passkey（WebAuthn）无密码登录能力，支持指纹、面容、Windows Hello 及设备 PIN 等验证方式。"
+  settingName: halo-plugin-passkey-auth-settings
+  configMapName: halo-plugin-passkey-auth-configmap
+  license:
+    - name: "GPL-3.0"
+      url: "https://www.gnu.org/licenses/gpl-3.0.html"
