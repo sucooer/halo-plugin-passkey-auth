@@ -1,0 +1,16 @@
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+out/
+.idea/
+*.iml
+.vscode/
+node_modules/
+ui/node_modules/
+ui/build/
+ui/dist/
+ui/.vite/
+*.log
+.tmp-*/
+hs_err_pid*
+.DS_Store

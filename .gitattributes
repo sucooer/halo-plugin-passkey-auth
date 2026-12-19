@@ -1,0 +1,10 @@
+# Normalize to LF in the repository so Gradle wrapper and scripts stay runnable on Unix.
+* text=auto eol=lf
+*.bat text eol=crlf
+gradlew text eol=lf
+*.jar binary
+*.png binary
+*.jpg binary
+*.gif binary
+*.zip binary
+*.gz binary
