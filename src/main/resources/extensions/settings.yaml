@@ -1,0 +1,23 @@
+apiVersion: v1alpha1
+kind: Setting
+metadata:
+  name: halo-plugin-passkey-auth-settings
+spec:
+  forms:
+    - group: passkey
+      label: 通行密钥
+      formSchema:
+        - $formkit: text
+          name: rpId
+          label: RP ID
+          placeholder: example.com
+          help: "WebAuthn 依赖方标识，通常是站点域名（例如 example.com）。建议留空：留空时按用户当前访问来源（浏览器地址栏域名）自动推导；仅需在多个子域名间共享通行密钥时才手动填写主域名。"
+        - $formkit: text
+          name: rpName
+          label: 依赖方名称
+          help: "展示在通行密钥选择器中的名称。留空时使用站点标题。"
+        - $formkit: textarea
+          name: origins
+          label: 额外的允许来源（Origin）
+          rows: 3
+          help: "每行填写一个完整的来源地址，例如 https://www.example.com 或 https://example.com:8443。仅在与当前 RP ID 匹配（同域或子域）时生效；通常无需填写。"
